@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,5 +82,29 @@ class LoginServiceImplTest {
                 });
 
         verify(tokenProvider, never()).generate("20", "session-id");
+    }
+
+    @Test
+    void authenticateUserReturnsTokenWhenStoredPasswordIsBcryptHash() {
+        LoginServiceImpl service = new LoginServiceImpl(
+                userValidationService,
+                new BCryptPasswordEncoder(12),
+                tokenProvider
+        );
+        AuthenticationRequest request = new AuthenticationRequest()
+                .idUser(10000)
+                .password("Str0ngP@ssword");
+        UserEntity user = new UserEntity();
+        user.setId(10000);
+        user.setPassword("$2a$12$gandYZZXudUPuowsYTPW2uCuzGawnf5UX1QPys/ThbQXb7ya7hePK");
+
+        when(userValidationService.getActiveUserOrThrow(10000, "Cannot authenticate an inactive user with id: 10000"))
+                .thenReturn(user);
+        when(tokenProvider.generate("10000", "session-id")).thenReturn(new GeneratedToken("jwt-token", "Bearer", 3600));
+
+        AuthenticationResponse response = service.authenticateUser("session-id", request);
+
+        assertThat(response.getIdUser()).isEqualTo(10000);
+        assertThat(response.getAccessToken()).isEqualTo("jwt-token");
     }
 }
