@@ -18,5 +18,4 @@ public class AuthenticationRepository {
         return authenticationJpaRepository.findById(id);
     }
 
-    
 }
