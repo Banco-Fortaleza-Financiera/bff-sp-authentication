@@ -1,0 +1,85 @@
+package com.bancofortaleza.authentication.services.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.bancofortaleza.authentication.domain.exceptions.ApiException;
+import com.bancofortaleza.authentication.repository.authentication.entity.UserEntity;
+import com.bancofortaleza.authentication.security.token.GeneratedToken;
+import com.bancofortaleza.authentication.security.token.TokenProvider;
+import com.bancofortaleza.authentication.services.UserValidationService;
+import com.bff.authentication.server.models.AuthenticationRequest;
+import com.bff.authentication.server.models.AuthenticationResponse;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@ExtendWith(MockitoExtension.class)
+class LoginServiceImplTest {
+
+    @Mock
+    private UserValidationService userValidationService;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private TokenProvider tokenProvider;
+
+    @InjectMocks
+    private LoginServiceImpl loginService;
+
+    @Test
+    void authenticateUserReturnsTokenWhenCredentialsAreValid() {
+        String xSession = "7f2c1a54-4cf0-4d8c-9b18-2a6a57e7f7f3";
+        AuthenticationRequest request = new AuthenticationRequest()
+                .idUser(10)
+                .password("Str0ngP@ssword");
+        UserEntity user = new UserEntity();
+        user.setId(10);
+        user.setPassword("hashed-password");
+
+        when(userValidationService.getActiveUserOrThrow(10, "Cannot authenticate an inactive user with id: 10"))
+                .thenReturn(user);
+        when(passwordEncoder.matches("Str0ngP@ssword", "hashed-password")).thenReturn(true);
+        when(tokenProvider.generate("10", xSession)).thenReturn(new GeneratedToken("jwt-token", "Bearer", 3600));
+
+        AuthenticationResponse response = loginService.authenticateUser(xSession, request);
+
+        assertThat(response.getIdUser()).isEqualTo(10);
+        assertThat(response.getAccessToken()).isEqualTo("jwt-token");
+        assertThat(response.getTokenType()).isEqualTo("Bearer");
+        assertThat(response.getExpiresIn()).isEqualTo(3600);
+    }
+
+    @Test
+    void authenticateUserThrowsUnauthorizedWhenPasswordDoesNotMatch() {
+        AuthenticationRequest request = new AuthenticationRequest()
+                .idUser(20)
+                .password("wrong-password");
+        UserEntity user = new UserEntity();
+        user.setPassword("hashed-password");
+
+        when(userValidationService.getActiveUserOrThrow(20, "Cannot authenticate an inactive user with id: 20"))
+                .thenReturn(user);
+        when(passwordEncoder.matches("wrong-password", "hashed-password")).thenReturn(false);
+
+        assertThatThrownBy(() -> loginService.authenticateUser("session-id", request))
+                .isInstanceOf(ApiException.class)
+                .satisfies(exception -> {
+                    ApiException apiException = (ApiException) exception;
+                    assertThat(apiException.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(apiException.getCode()).isEqualTo("INVALID_CREDENTIALS");
+                    assertThat(apiException.getMessage()).isEqualTo("Invalid authentication credentials");
+                });
+
+        verify(tokenProvider, never()).generate("20", "session-id");
+    }
+}
