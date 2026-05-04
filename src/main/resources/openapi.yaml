@@ -42,6 +42,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '405':
           $ref: '#/components/responses/MethodNotAllowed'
         '500':
@@ -140,6 +142,12 @@ components:
             $ref: '#/components/schemas/Error'
     Unauthorized:
       description: Invalid authentication credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: User does not have permission to authenticate.
       content:
         application/json:
           schema:

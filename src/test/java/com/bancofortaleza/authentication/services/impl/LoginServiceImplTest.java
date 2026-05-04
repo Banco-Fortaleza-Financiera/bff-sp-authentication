@@ -46,6 +46,7 @@ class LoginServiceImplTest {
         UserEntity user = new UserEntity();
         user.setId(10);
         user.setPassword("hashed-password");
+        user.setUserType(UserEntity.UserType.ADMIN);
 
         when(userValidationService.getActiveUserOrThrow(10, "Cannot authenticate an inactive user with id: 10"))
                 .thenReturn(user);
@@ -67,6 +68,7 @@ class LoginServiceImplTest {
                 .password("wrong-password");
         UserEntity user = new UserEntity();
         user.setPassword("hashed-password");
+        user.setUserType(UserEntity.UserType.ADMIN);
 
         when(userValidationService.getActiveUserOrThrow(20, "Cannot authenticate an inactive user with id: 20"))
                 .thenReturn(user);
@@ -85,6 +87,31 @@ class LoginServiceImplTest {
     }
 
     @Test
+    void authenticateUserThrowsForbiddenWhenUserIsNotAdmin() {
+        AuthenticationRequest request = new AuthenticationRequest()
+                .idUser(30)
+                .password("Str0ngP@ssword");
+        UserEntity user = new UserEntity();
+        user.setPassword("hashed-password");
+        user.setUserType(UserEntity.UserType.NORMAL);
+
+        when(userValidationService.getActiveUserOrThrow(30, "Cannot authenticate an inactive user with id: 30"))
+                .thenReturn(user);
+
+        assertThatThrownBy(() -> loginService.authenticateUser("session-id", request))
+                .isInstanceOf(ApiException.class)
+                .satisfies(exception -> {
+                    ApiException apiException = (ApiException) exception;
+                    assertThat(apiException.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(apiException.getCode()).isEqualTo("USER_NOT_ADMIN");
+                    assertThat(apiException.getMessage()).isEqualTo("Only admin users can authenticate");
+                });
+
+        verify(passwordEncoder, never()).matches("Str0ngP@ssword", "hashed-password");
+        verify(tokenProvider, never()).generate("30", "session-id");
+    }
+
+    @Test
     void authenticateUserReturnsTokenWhenStoredPasswordIsBcryptHash() {
         LoginServiceImpl service = new LoginServiceImpl(
                 userValidationService,
@@ -97,6 +124,7 @@ class LoginServiceImplTest {
         UserEntity user = new UserEntity();
         user.setId(10000);
         user.setPassword("$2a$12$gandYZZXudUPuowsYTPW2uCuzGawnf5UX1QPys/ThbQXb7ya7hePK");
+        user.setUserType(UserEntity.UserType.ADMIN);
 
         when(userValidationService.getActiveUserOrThrow(10000, "Cannot authenticate an inactive user with id: 10000"))
                 .thenReturn(user);

@@ -22,11 +22,18 @@ public class UserEntity {
     @Column(name = "status", nullable = false, length = 20)
     private Status status = Status.ACTIVE;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "userType", nullable = false, length = 20)
+    private UserType userType = UserType.NORMAL;
 
     public enum Status {
         ACTIVE,
         INACTIVE
     }
 
+    public enum UserType {
+        NORMAL,
+        ADMIN
+    }
 
 }

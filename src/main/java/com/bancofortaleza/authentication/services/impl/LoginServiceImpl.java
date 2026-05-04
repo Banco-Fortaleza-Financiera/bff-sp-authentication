@@ -33,6 +33,14 @@ public class LoginServiceImpl implements LoginService {
                 "Cannot authenticate an inactive user with id: " + userId
         );
 
+        if (user.getUserType() != UserEntity.UserType.ADMIN) {
+            throw new ApiException(
+                HttpStatus.FORBIDDEN,
+                "USER_NOT_ADMIN",
+                "Only admin users can authenticate"
+            );
+        }
+
         if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new ApiException(
                 HttpStatus.UNAUTHORIZED,
